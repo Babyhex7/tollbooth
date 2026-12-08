@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f7f9f8;
+  --surface: #ffffff;
+  --surface-subtle: #f1f5f3;
+  --text: #172b27;
+  --muted: #75847f;
+  --border: #e6ece9;
+  --primary: #0b5d4b;
+  --primary-fg: #ffffff;
+  --accent: #16a085;
+  --danger: #dc2626;
+  --warning: #d97706;
+}
+
+.dark {
+  --bg: #101816;
+  --surface: #15211e;
+  --surface-subtle: #1b2a26;
+  --text: #ecf2f0;
+  --muted: #8ea39d;
+  --border: #233630;
+  --primary: #16a085;
+  --primary-fg: #0b1412;
+  --accent: #1abc9c;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-foreground: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+}

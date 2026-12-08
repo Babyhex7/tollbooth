@@ -1,0 +1,24 @@
+{
+  "name": "tollbooth-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Tollbooth MCP bridge, HTTP 402 paywall and provider SDK for Gno.land",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "demo-api": "tsx src/demo-api.ts",
+    "mcp": "tsx src/mcp.ts",
+    "e2e": "tsx e2e/e2e.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

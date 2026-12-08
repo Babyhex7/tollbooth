@@ -1,0 +1,21 @@
+# Local Gno toolchain & devnet artifacts
+_gno_src/
+bin/
+devnode/
+
+# Node & Next.js
+node_modules/
+.next/
+web/test-results/
+web/playwright-report/
+web/screenshots/
+
+# Remotion rendered video & temp public copies
+video/out/
+video/public/
+
+# Env & OS
+.env
+.env.local
+.DS_Store
+Thumbs.db
