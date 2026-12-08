@@ -6,52 +6,53 @@ import {
   Code2,
   Coins,
   FileCheck2,
-  Lock,
   ShieldCheck,
   Store,
   Zap,
 } from "lucide-react";
+import { TollboothLogo } from "@/components/brand/logo";
+import { HeroSimulator } from "@/components/landing/hero-simulator";
 import { Badge, Button, Card, CardContent } from "@/components/ui/primitives";
 
 const FEATURES = [
   {
     icon: Coins,
-    title: "Prepaid Wallet",
-    desc: "Deposit GNOT once into an on-chain escrow ledger. No credit cards, no per-vendor API keys.",
+    title: "Unified Prepaid Escrow",
+    desc: "Fund one GNOT balance on-chain. Eliminate corporate cards, billing portals, and per-vendor API keys.",
   },
   {
     icon: ShieldCheck,
-    title: "Agent Spending Controls",
-    desc: "Enforce per-call limits and daily caps directly in the smart contract. Revoke any agent in one tx.",
+    title: "Contract-Enforced Guardrails",
+    desc: "Bound every agent with strict MaxPerCall and DailyCap limits enforced directly by the smart contract.",
   },
   {
     icon: Zap,
-    title: "Pay-per-Call Settlement",
-    desc: "HTTP 402 challenge -> Charge() -> IsPaid() on-chain verification before content is released.",
+    title: "Atomic 402 Settlement",
+    desc: "HTTP 402 challenge -> Charge() -> IsPaid() verification ensures providers never serve unpaid calls.",
   },
   {
     icon: Store,
-    title: "Provider Monetization",
-    desc: "Register any REST API or MCP tool in minutes and claim accumulated GNOT earnings anytime.",
+    title: "Instant API Monetization",
+    desc: "Register any REST endpoint or MCP tool on-chain and withdraw accumulated GNOT earnings anytime.",
   },
   {
     icon: FileCheck2,
-    title: "On-chain Transparency",
-    desc: "Every receipt is keyed by a unique callID with built-in replay protection and gnoweb SVG telemetry.",
+    title: "Replay-Safe Receipts",
+    desc: "Every call settles against a unique callID with live SVG telemetry rendered directly from Gno.land.",
   },
   {
     icon: Bot,
-    title: "MCP Compatibility",
-    desc: "Drop-in MCP Bridge handles 402 challenges automatically so IDE and LLM agents pay seamlessly.",
+    title: "Native MCP Bridge",
+    desc: "Drop-in MCP server handles 402 payment challenges automatically so IDE and LLM agents pay seamlessly.",
   },
 ];
 
 const STEPS = [
-  { num: "01", title: "Deposit GNOT", desc: "Fund your prepaid balance once on Gno.land." },
-  { num: "02", title: "Authorize Agent", desc: "Set MaxPerCall and DailyCap guardrails." },
-  { num: "03", title: "Call Paid Tool", desc: "Agent requests an API or MCP tool, receives HTTP 402." },
-  { num: "04", title: "Pay On-chain", desc: "Bridge submits Charge(); contract checks limits & callID." },
-  { num: "05", title: "Receive Result", desc: "Provider verifies IsPaid() on-chain and returns data." },
+  { num: "01", title: "Deposit GNOT", desc: "Fund your prepaid escrow vault once on Gno.land." },
+  { num: "02", title: "Authorize Agent", desc: "Assign MaxPerCall and DailyCap spending guardrails." },
+  { num: "03", title: "Call Paid Tool", desc: "Agent requests an API or MCP tool and gets HTTP 402." },
+  { num: "04", title: "Settle On-Chain", desc: "Bridge submits Charge(); contract enforces all limits." },
+  { num: "05", title: "Verify & Serve", desc: "Provider confirms IsPaid() on-chain and releases data." },
 ];
 
 export default function LandingPage() {
@@ -60,13 +61,10 @@ export default function LandingPage() {
       {/* Navigation */}
       <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-fg">
-              T
-            </span>
-            <span>Tollbooth</span>
+          <Link href="/" className="hover:opacity-90 transition-opacity">
+            <TollboothLogo showTag />
           </Link>
-          <nav className="hidden md:flex items-center gap-7 text-sm text-muted">
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-muted">
             <a href="#product" className="hover:text-foreground transition-colors">
               Product
             </a>
@@ -80,7 +78,12 @@ export default function LandingPage() {
               Documentation
             </Link>
           </nav>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <Link href="/app" className="hidden sm:inline-flex">
+              <Button variant="ghost" size="sm">
+                Dashboard
+              </Button>
+            </Link>
             <Link href="/app">
               <Button size="sm">
                 Launch App <ArrowRight className="h-3.5 w-3.5" />
@@ -95,13 +98,13 @@ export default function LandingPage() {
         <section className="mx-auto max-w-6xl px-4 pt-16 pb-20 sm:px-6 lg:pt-24">
           <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-6 space-y-6">
-              <Badge variant="emerald">Gno.land Payment Infrastructure · HTTP 402 + MCP</Badge>
-              <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl leading-[1.1]">
+              <Badge variant="emerald">Pay-per-Call Payment Rail on Gno.land</Badge>
+              <h1 className="text-4xl font-semibold tracking-[-0.03em] text-foreground sm:text-5xl leading-[1.08]">
                 Give Your AI Agents the Power to Pay.
               </h1>
               <p className="text-base sm:text-lg text-muted leading-relaxed">
                 A programmable payment rail for autonomous AI agents. Deposit once, authorize your
-                agents, and pay APIs and MCP tools automatically per call.
+                agents with strict spending caps, and settle APIs and MCP tools per call.
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link href="/app">
@@ -115,105 +118,52 @@ export default function LandingPage() {
                   </Button>
                 </Link>
               </div>
-              <p className="text-xs font-mono text-muted">
-                One Balance. Every Agent. Pay Per Call.
-              </p>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-muted">
+                <span className="font-mono text-foreground font-medium">
+                  One Balance. Every Agent. Pay Per Call.
+                </span>
+                <span>·</span>
+                <span>HTTP 402 + MCP Compatible</span>
+              </div>
             </div>
 
-            {/* Architecture Flow Visual */}
             <div className="lg:col-span-6">
-              <Card className="p-6 bg-surface">
-                <div className="flex items-center justify-between border-b border-border pb-3 mb-5">
-                  <span className="text-xs font-medium text-muted">AUTONOMOUS SETTLEMENT TOPOLOGY</span>
-                  <Badge variant="emerald">On-chain Verified</Badge>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-subtle p-3.5">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
-                        <Bot className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="text-sm font-medium">Autonomous AI Agent</div>
-                        <div className="text-xs text-muted font-mono">MaxPerCall: 0.10 GNOT · DailyCap: 2.00</div>
-                      </div>
-                    </div>
-                    <Badge>Authorized</Badge>
-                  </div>
-
-                  <div className="flex items-center justify-center gap-2 text-xs text-muted">
-                    <span className="h-px flex-1 bg-border" />
-                    <span className="font-mono text-primary font-medium">402 Challenge → Charge(callID)</span>
-                    <span className="h-px flex-1 bg-border" />
-                  </div>
-
-                  <div className="rounded-md border border-primary/30 bg-primary/5 p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <Lock className="h-4 w-4 text-primary" />
-                        <span className="text-sm font-semibold text-foreground">
-                          Tollbooth Rail (`r/tollbooth` + `p/meter`)
-                        </span>
-                      </div>
-                      <span className="font-mono text-xs text-primary">14.85 GNOT Escrow</span>
-                    </div>
-                    <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] text-muted font-mono">
-                      <div className="rounded bg-surface px-2 py-1 border border-border">✓ Allowance OK</div>
-                      <div className="rounded bg-surface px-2 py-1 border border-border">✓ Replay Guard</div>
-                      <div className="rounded bg-surface px-2 py-1 border border-border">✓ IsPaid() True</div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    {[
-                      { name: "Market Intel API", price: "0.01 GNOT" },
-                      { name: "Premium Research", price: "0.05 GNOT" },
-                      { name: "AI Translation", price: "0.02 GNOT" },
-                      { name: "Data Analytics", price: "0.03 GNOT" },
-                    ].map((svc) => (
-                      <div
-                        key={svc.name}
-                        className="rounded-md border border-border bg-surface px-3 py-2 flex items-center justify-between text-xs"
-                      >
-                        <span className="font-medium truncate">{svc.name}</span>
-                        <span className="font-mono text-primary shrink-0">{svc.price}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </Card>
+              <HeroSimulator />
             </div>
           </div>
         </section>
 
         {/* Problem & Solution */}
         <section id="product" className="border-y border-border bg-surface py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 grid gap-8 md:grid-cols-2">
-            <div className="rounded-lg border border-border bg-background p-6 space-y-3">
-              <Badge variant="outline">The Problem</Badge>
-              <h2 className="text-xl font-semibold">Agents are blocked by legacy billing</h2>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 grid gap-6 md:grid-cols-2">
+            <div className="rounded-xl border border-border bg-background p-7 space-y-3.5">
+              <Badge variant="outline">The Bottleneck</Badge>
+              <h2 className="text-xl font-semibold tracking-tight">
+                Autonomous software can&apos;t use legacy billing
+              </h2>
               <ul className="space-y-2.5 text-sm text-muted">
-                <li>• AI agents cannot sign up for accounts, complete KYC, or manage credit cards.</li>
-                <li>• Managing separate API keys and monthly subscriptions per tool breaks autonomy.</li>
-                <li>• Small API and MCP providers cannot monetize micro-calls due to gateway fees.</li>
+                <li>• AI agents cannot complete KYC, hold credit cards, or manage vendor accounts.</li>
+                <li>• Hardcoding API keys across dozens of tools breaks autonomy and security.</li>
+                <li>• Micro-pricing ($0.01/call) is unviable on traditional card payment rails.</li>
               </ul>
             </div>
-            <div className="rounded-lg border border-primary/25 bg-primary/[0.03] p-6 space-y-3">
-              <Badge variant="emerald">The Tollbooth Solution</Badge>
-              <h2 className="text-xl font-semibold">Programmable pay-per-call infrastructure</h2>
+            <div className="rounded-xl border border-primary/25 bg-primary/[0.03] p-7 space-y-3.5">
+              <Badge variant="emerald">The Tollbooth Rail</Badge>
+              <h2 className="text-xl font-semibold tracking-tight">
+                Prepaid metering with on-chain guardrails
+              </h2>
               <ul className="space-y-2.5 text-sm text-foreground">
-                <li className="flex items-start gap-2">
+                <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                  <span>One prepaid GNOT balance shared across every authorized agent and tool.</span>
+                  <span>One shared GNOT balance covers every authorized agent and paid tool.</span>
                 </li>
-                <li className="flex items-start gap-2">
+                <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                  <span>Contract-enforced per-call & daily spending caps prevent runaway drain.</span>
+                  <span>Contract-enforced per-call & daily caps stop runaway spend before it settles.</span>
                 </li>
-                <li className="flex items-start gap-2">
+                <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                  <span>Trustless HTTP 402 flow: providers verify payment on-chain before serving.</span>
+                  <span>Trustless HTTP 402 flow verifies every callID on-chain prior to delivery.</span>
                 </li>
               </ul>
             </div>
@@ -223,18 +173,18 @@ export default function LandingPage() {
         {/* How It Works */}
         <section id="how-it-works" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <div className="mb-10 max-w-2xl">
-            <Badge variant="outline">Payment Lifecycle</Badge>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight">How Tollbooth Works</h2>
+            <Badge variant="outline">Settlement Lifecycle</Badge>
+            <h2 className="mt-2.5 text-2xl font-semibold tracking-tight">How Tollbooth Works</h2>
             <p className="mt-2 text-sm text-muted">
-              Every call is settled atomically between the user&apos;s prepaid escrow and the provider&apos;s claimable balance.
+              Every API call settles atomically between your prepaid vault and the provider&apos;s claimable balance.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {STEPS.map((st) => (
-              <Card key={st.num} className="p-4">
+              <Card key={st.num} className="p-5">
                 <div className="font-mono text-xs font-semibold text-primary">{st.num}</div>
-                <div className="mt-2 text-sm font-semibold">{st.title}</div>
-                <p className="mt-1 text-xs text-muted leading-relaxed">{st.desc}</p>
+                <div className="mt-2.5 text-sm font-semibold">{st.title}</div>
+                <p className="mt-1.5 text-xs text-muted leading-relaxed">{st.desc}</p>
               </Card>
             ))}
           </div>
@@ -243,7 +193,12 @@ export default function LandingPage() {
         {/* Core Features */}
         <section className="border-t border-border bg-surface py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 className="text-2xl font-semibold tracking-tight mb-8">Built for Autonomous Commerce</h2>
+            <div className="mb-8">
+              <Badge variant="outline">Capabilities</Badge>
+              <h2 className="mt-2.5 text-2xl font-semibold tracking-tight">
+                Built for Autonomous Commerce
+              </h2>
+            </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map((f) => {
                 const Icon = f.icon;
@@ -273,21 +228,24 @@ export default function LandingPage() {
               </h2>
               <p className="text-sm text-muted leading-relaxed">
                 Import <code className="font-mono text-foreground">gno.land/p/tollbooth/meter</code> into
-                any Gno realm (like our <code className="font-mono text-foreground">r/premiumprompts</code>{" "}
-                demo), or wrap existing REST/MCP endpoints with our TypeScript HTTP 402 paywall.
+                any Gno realm (demonstrated by <code className="font-mono text-foreground">r/premiumprompts</code>),
+                or gate REST and MCP endpoints in minutes with our TypeScript HTTP 402 paywall.
               </p>
-              <Link href="/app/developer">
-                <Button variant="outline" size="sm">
-                  <Code2 className="h-4 w-4" /> Read Developer Docs
-                </Button>
-              </Link>
+              <div className="pt-1">
+                <Link href="/app/developer">
+                  <Button variant="outline" size="sm">
+                    <Code2 className="h-4 w-4" /> Read Developer Docs
+                  </Button>
+                </Link>
+              </div>
             </div>
             <div className="lg:col-span-7">
               <Card className="overflow-hidden">
-                <div className="border-b border-border bg-surface-subtle px-4 py-2 text-xs font-mono text-muted">
-                  provider-paywall.ts — 5 lines to monetize any API
+                <div className="flex items-center justify-between border-b border-border bg-surface-subtle px-4 py-2.5 text-xs font-mono text-muted">
+                  <span>provider-paywall.ts</span>
+                  <span>5 lines · HTTP 402</span>
                 </div>
-                <pre className="overflow-x-auto p-4 text-xs font-mono leading-relaxed text-foreground">
+                <pre className="overflow-x-auto bg-[#101816] p-5 text-xs font-mono leading-relaxed text-[#E3ECE8]">
 {`import { Chain, paywall } from "tollbooth-bridge";
 
 const guard = paywall({
@@ -309,11 +267,11 @@ export const fetch = (req: Request) => guard(req, () => Response.json(data));`}
       {/* Footer */}
       <footer className="border-t border-border bg-surface py-8">
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 text-xs text-muted">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-foreground">Tollbooth</span>
+          <div className="flex items-center gap-3">
+            <TollboothLogo />
             <span>· One Balance. Every Agent. Pay Per Call.</span>
           </div>
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-6">
             <Link href="/app" className="hover:text-foreground">
               Dashboard
             </Link>

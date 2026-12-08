@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/components/app-provider";
+import { TollboothLogo } from "@/components/brand/logo";
 import { Badge, Button } from "@/components/ui/primitives";
 import { cn, shortAddr } from "@/lib/utils";
 
@@ -84,16 +85,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen bg-background text-foreground">
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-border bg-surface">
-        <div className="flex h-14 items-center gap-2 border-b border-border px-5">
-          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight text-foreground">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-fg">
-              T
-            </span>
-            <span>Tollbooth</span>
+        <div className="flex h-14 items-center justify-between border-b border-border px-5">
+          <Link href="/" className="hover:opacity-90 transition-opacity">
+            <TollboothLogo showTag />
           </Link>
-          <Badge variant="outline" className="ml-auto text-[10px]">
-            Gno.land
-          </Badge>
         </div>
         <SidebarLinks pathname={pathname} />
         <div className="border-t border-border p-4 text-xs text-muted">
@@ -108,7 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="fixed inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
           <aside className="relative z-50 flex w-64 flex-col border-r border-border bg-surface">
             <div className="flex h-14 items-center justify-between border-b border-border px-4">
-              <span className="font-semibold">Tollbooth</span>
+              <TollboothLogo showTag />
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
