@@ -1,5 +1,6 @@
 # Local Gno toolchain & devnet artifacts
 _gno_src/
+_deploy_staging/
 bin/
 devnode/
 

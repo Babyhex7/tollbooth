@@ -58,7 +58,7 @@ export function buildGnokeyCommand(params: {
 }): string {
   const argsPart = (params.args ?? []).map((a) => `-args "${a}"`).join(" ");
   const sendPart = params.send ? `-send ${params.send}` : "";
-  const remote = params.rpc.replace(/^https?:\/\//, "");
+  const remote = params.rpc;
   return [
     "gnokey maketx call",
     `-pkgpath ${params.pkgPath}`,
@@ -70,7 +70,7 @@ export function buildGnokeyCommand(params: {
     "-broadcast",
     `-chainid ${params.chainId}`,
     `-remote ${remote}`,
-    params.keyName ?? "test1",
+    params.keyName ?? "deployer",
   ]
     .filter(Boolean)
     .join(" ");
