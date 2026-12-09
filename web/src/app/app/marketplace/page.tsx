@@ -11,13 +11,17 @@ const CATEGORIES = ["All", "Finance", "Research", "AI", "Analytics"] as const;
 type Category = (typeof CATEGORIES)[number];
 
 export default function MarketplacePage() {
-  const { demoState } = useApp();
+  const { mode, liveProviders, demoState } = useApp();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category>("All");
 
+  const isLive = mode === "live";
+  const q = query.trim().toLowerCase();
+
+  const liveFiltered = liveProviders.filter((p) => !q || p.name.toLowerCase().includes(q));
+
   const filtered = demoState.services.filter((s) => {
     const matchCat = category === "All" || s.category === category;
-    const q = query.trim().toLowerCase();
     const matchText =
       !q ||
       s.name.toLowerCase().includes(q) ||
@@ -26,11 +30,18 @@ export default function MarketplacePage() {
     return matchCat && matchText;
   });
 
+  const shownCount = isLive ? liveFiltered.length : filtered.length;
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Marketplace"
-        description="APIs and MCP tools that accept Tollbooth payments. Your agents pay the listed price for each call."
+        description={
+          isLive
+            ? "Live providers registered on the Tollbooth realm on Gno.land. Agents pay the on-chain price per call."
+            : "APIs and MCP tools that accept Tollbooth payments. Your agents pay the listed price for each call."
+        }
+        actions={isLive ? <Badge variant="success">Read from chain</Badge> : undefined}
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -48,21 +59,29 @@ export default function MarketplacePage() {
             className="pl-9"
           />
         </div>
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <Segmented
-            label="Category"
-            value={category}
-            onChange={setCategory}
-            options={CATEGORIES.map((c) => ({ value: c, label: c }))}
-          />
-        </div>
+        {!isLive && (
+          <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <Segmented
+              label="Category"
+              value={category}
+              onChange={setCategory}
+              options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+            />
+          </div>
+        )}
       </div>
 
       <Card>
-        {filtered.length === 0 ? (
+        {shownCount === 0 ? (
           <EmptyState
             title="No services match"
-            detail={query ? `Nothing found for "${query}" in ${category === "All" ? "any category" : category}.` : "No services in this category yet."}
+            detail={
+              isLive
+                ? "No on-chain providers matched your search (or RPC is offline)."
+                : query
+                  ? `Nothing found for "${query}" in ${category === "All" ? "any category" : category}.`
+                  : "No services in this category yet."
+            }
             action={
               <Button
                 variant="secondary"
@@ -76,6 +95,27 @@ export default function MarketplacePage() {
               </Button>
             }
           />
+        ) : isLive ? (
+          <ul className="divide-y divide-border">
+            {liveFiltered.map((prov) => (
+              <li key={prov.name} className="grid gap-2 px-4 py-4 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-8">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono text-sm font-medium">{prov.name}</p>
+                    <Badge variant="success">On-chain</Badge>
+                    <Badge>HTTP 402</Badge>
+                  </div>
+                  <p className="mt-1 text-[13px] text-muted">
+                    Verified Gno.land provider · total earned {formatGnot(prov.earnedUgnot)} GNOT
+                  </p>
+                </div>
+                <div className="text-sm sm:text-right">
+                  <Amount value={formatGnot(prov.priceUgnot)} unit="GNOT / unit" className="font-medium" />
+                  <p className="text-xs text-muted tabular-nums">{prov.calls.toLocaleString("en-US")} calls served</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         ) : (
           <ul className="divide-y divide-border">
             {filtered.map((svc) => (

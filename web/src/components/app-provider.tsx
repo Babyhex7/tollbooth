@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import type { ChainAdapter, ChainStatus, TxResult } from "@/lib/chain/adapter";
 import { connectAdena, hasAdena } from "@/lib/chain/adena";
 import { DemoAdapter, loadDemoState } from "@/lib/chain/demo-adapter";
-import { GnoAdapter } from "@/lib/chain/gno-adapter";
+import { GnoAdapter, parseRenderProviders, type LiveProvider } from "@/lib/chain/gno-adapter";
 import { DEFAULT_OWNER_ADDR, INITIAL_DEMO_STATE } from "@/lib/demo/data";
 import type { DemoStoreState, NetworkMode } from "@/lib/domain/types";
 
@@ -26,6 +26,7 @@ interface AppContextValue {
   status: ChainStatus;
   liveBalanceUgnot: number | null;
   liveRenderSvg: string | null;
+  liveProviders: LiveProvider[];
   demoState: DemoStoreState;
   adapter: ChainAdapter;
   refresh: () => Promise<void>;
@@ -46,6 +47,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [demoState, setDemoState] = useState<DemoStoreState>(INITIAL_DEMO_STATE);
   const [liveBalanceUgnot, setLiveBalanceUgnot] = useState<number | null>(null);
   const [liveRenderSvg, setLiveRenderSvg] = useState<string | null>(null);
+  const [liveProviders, setLiveProviders] = useState<LiveProvider[]>([]);
   const [lastGnokeyCmd, setLastGnokeyCmd] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -77,20 +79,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setStatus(await demoAdapter.getStatus());
         setLiveBalanceUgnot(null);
         setLiveRenderSvg(null);
+        setLiveProviders([]);
         return;
       }
       const st = await gnoAdapter.getStatus();
       setStatus(st);
       if (st.connected) {
-        const [bal, rend] = await Promise.all([
+        const [bal, rend, homeRend] = await Promise.all([
           gnoAdapter.getBalance(address),
           gnoAdapter.renderDashboard(`u/${address}`),
+          gnoAdapter.renderDashboard(""),
         ]);
         setLiveBalanceUgnot(bal.error ? null : bal.ugnot);
         setLiveRenderSvg(rend.svgDataUri ?? null);
+        setLiveProviders(homeRend.markdown ? parseRenderProviders(homeRend.markdown) : []);
       } else {
         setLiveBalanceUgnot(null);
         setLiveRenderSvg(null);
+        setLiveProviders([]);
       }
     } finally {
       setRefreshing(false);
@@ -181,6 +187,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         status,
         liveBalanceUgnot,
         liveRenderSvg,
+        liveProviders,
         demoState,
         adapter,
         refresh,

@@ -25,6 +25,38 @@ function b64Decode(b64: string): string {
   return new TextDecoder().decode(bytes);
 }
 
+export interface LiveProvider {
+  name: string;
+  priceUgnot: number;
+  calls: number;
+  earnedUgnot: number;
+}
+
+export function parseRenderProviders(markdown: string): LiveProvider[] {
+  const rows: LiveProvider[] = [];
+  const re = /^\|\s*\[([^\]]+)\]\([^)]+\)\s*\|\s*([\d.]+)\s*\|\s*(\d+)\s*\|\s*([\d.]+)\s*\|$/gm;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(markdown)) !== null) {
+    rows.push({
+      name: m[1],
+      priceUgnot: Math.round(Number(m[2]) * 1_000_000),
+      calls: Number(m[3]),
+      earnedUgnot: Math.round(Number(m[4]) * 1_000_000),
+    });
+  }
+  return rows;
+}
+
+function unquoteQevalString(raw: string): string {
+  const m = /^\("([\s\S]*)"\s+string\)$/.exec(raw.trim());
+  if (!m) return raw;
+  return m[1]
+    .replace(/\\n/g, "\n")
+    .replace(/\\t/g, "\t")
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, "\\");
+}
+
 export class GnoAdapter implements ChainAdapter {
   readonly mode = "live" as const;
   readonly rpcUrl = DEFAULT_RPC;
@@ -125,8 +157,17 @@ export class GnoAdapter implements ChainAdapter {
   }
 
   async renderDashboard(path: string): Promise<RenderResult> {
+    if (path && !/^[A-Za-z0-9_./:-]{0,128}$/.test(path)) {
+      return { markdown: "", source: "on-chain", error: "Invalid render path" };
+    }
     try {
-      const markdown = await this.abci("vm/qrender", `${this.realmPath}:${path}`);
+      let markdown = "";
+      try {
+        markdown = await this.abci("vm/qrender", `${this.realmPath}:${path}`);
+      } catch {
+        const raw = await this.abci("vm/qeval", `${this.realmPath}.Render("${path}")`);
+        markdown = unquoteQevalString(raw);
+      }
       const m = /!\[[^\]]*\]\((data:image\/svg\+xml;base64,[^)]+)\)/.exec(markdown);
       return { markdown, svgDataUri: m?.[1], source: "on-chain" };
     } catch (err) {

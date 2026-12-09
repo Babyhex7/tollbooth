@@ -26,9 +26,11 @@ import { formatGnot, gnotToUgnot, shortAddr } from "@/lib/utils";
 type ProviderFormValues = z.infer<typeof registerProviderSchema>;
 
 export default function ProvidersPage() {
-  const { demoState, address, adapter, handleTxResult } = useApp();
+  const { mode, liveProviders, demoState, address, adapter, handleTxResult } = useApp();
   const [open, setOpen] = useState(false);
   const [claiming, setClaiming] = useState(false);
+
+  const isLive = mode === "live";
 
   const form = useForm<ProviderFormValues>({
     resolver: zodResolver(registerProviderSchema) as never,
@@ -36,9 +38,14 @@ export default function ProvidersPage() {
   });
   const { errors, isSubmitting } = useFormState({ control: form.control });
 
-  const totalPending = demoState.providers.reduce((a, p) => a + p.pendingEarningsUgnot, 0);
-  const totalClaimed = demoState.providers.reduce((a, p) => a + p.claimedEarningsUgnot, 0);
-  const totalCalls = demoState.providers.reduce((a, p) => a + p.totalCalls, 0);
+  const totalPending = isLive
+    ? liveProviders.reduce((a, p) => a + p.earnedUgnot, 0)
+    : demoState.providers.reduce((a, p) => a + p.pendingEarningsUgnot, 0);
+  const totalClaimed = isLive ? 0 : demoState.providers.reduce((a, p) => a + p.claimedEarningsUgnot, 0);
+  const totalCalls = isLive
+    ? liveProviders.reduce((a, p) => a + p.calls, 0)
+    : demoState.providers.reduce((a, p) => a + p.totalCalls, 0);
+  const providerCount = isLive ? liveProviders.length : demoState.providers.length;
 
   const onSubmit = async (vals: ProviderFormValues) => {
     const res = await adapter.registerProvider(address, vals.name, gnotToUgnot(vals.priceGnot));
@@ -61,7 +68,7 @@ export default function ProvidersPage() {
         description="Sell an API or MCP tool per call. Payments collect here as unclaimed earnings until you claim them to your wallet."
         actions={
           <>
-            <Button variant="secondary" size="sm" onClick={handleClaim} disabled={claiming || totalPending === 0}>
+            <Button variant="secondary" size="sm" onClick={handleClaim} disabled={claiming || (!isLive && totalPending === 0)}>
               {claiming ? "Claiming" : "Claim earnings"}
             </Button>
             <Button size="sm" onClick={() => setOpen(true)}>
@@ -100,7 +107,7 @@ export default function ProvidersPage() {
         <CardHeader>
           <CardTitle>Registered providers</CardTitle>
         </CardHeader>
-        {demoState.providers.length === 0 ? (
+        {providerCount === 0 ? (
           <EmptyState
             title="No providers yet"
             detail="Register a handle and a price per call. Agents can pay you as soon as the transaction confirms."
@@ -118,24 +125,41 @@ export default function ProvidersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {demoState.providers.map((p) => (
-                  <tr key={p.name}>
-                    <td className="px-4 py-3">
-                      <p className="font-mono font-medium">{p.name}</p>
-                      <p className="font-mono text-xs text-muted">{shortAddr(p.address)}</p>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Amount value={formatGnot(p.pricePerUnitUgnot)} />
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums">{p.totalCalls.toLocaleString("en-US")}</td>
-                    <td className="px-4 py-3 text-right text-paid">
-                      <Amount value={formatGnot(p.pendingEarningsUgnot)} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Amount value={formatGnot(p.claimedEarningsUgnot)} />
-                    </td>
-                  </tr>
-                ))}
+                {isLive
+                  ? liveProviders.map((p) => (
+                      <tr key={p.name}>
+                        <td className="px-4 py-3">
+                          <p className="font-mono font-medium">{p.name}</p>
+                          <p className="font-mono text-xs text-muted">On-chain provider</p>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Amount value={formatGnot(p.priceUgnot)} />
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums">{p.calls.toLocaleString("en-US")}</td>
+                        <td className="px-4 py-3 text-right text-paid">
+                          <Amount value={formatGnot(p.earnedUgnot)} />
+                        </td>
+                        <td className="px-4 py-3 text-right text-muted">—</td>
+                      </tr>
+                    ))
+                  : demoState.providers.map((p) => (
+                      <tr key={p.name}>
+                        <td className="px-4 py-3">
+                          <p className="font-mono font-medium">{p.name}</p>
+                          <p className="font-mono text-xs text-muted">{shortAddr(p.address)}</p>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Amount value={formatGnot(p.pricePerUnitUgnot)} />
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums">{p.totalCalls.toLocaleString("en-US")}</td>
+                        <td className="px-4 py-3 text-right text-paid">
+                          <Amount value={formatGnot(p.pendingEarningsUgnot)} />
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Amount value={formatGnot(p.claimedEarningsUgnot)} />
+                        </td>
+                      </tr>
+                    ))}
               </tbody>
             </table>
           </div>
