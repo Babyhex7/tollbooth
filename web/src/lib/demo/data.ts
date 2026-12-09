@@ -38,7 +38,7 @@ export const INITIAL_DEMO_STATE: DemoStoreState = {
       dailyCapUgnot: 500_000, // 0.50 GNOT
       spentTodayUgnot: 500_000,
       totalCalls: 25,
-      lastError: "Payment rejected by contract: exceeds daily cap (0.50 / 0.50 GNOT)",
+      lastError: "Contract rejected the last payment: daily limit reached (0.50 of 0.50 GNOT).",
       source: "demo",
     },
   ],

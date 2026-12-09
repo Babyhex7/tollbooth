@@ -3,33 +3,47 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { useApp } from "@/components/app-provider";
-import { Badge, Card, CardContent, CardHeader, CardTitle, Dialog, Input } from "@/components/ui/primitives";
+import {
+  Amount,
+  Button,
+  Card,
+  DetailList,
+  Dialog,
+  EmptyState,
+  Input,
+  PageHeader,
+  Segmented,
+  TxStatusBadge,
+} from "@/components/ui/primitives";
 import type { Transaction } from "@/lib/domain/types";
 import { formatGnot, formatUtcDate } from "@/lib/utils";
 
 const FILTERS = [
-  { id: "all", label: "All" },
-  { id: "deposit", label: "Deposit" },
-  { id: "withdrawal", label: "Withdrawal" },
-  { id: "agent_payment", label: "Agent payment" },
-  { id: "provider_payout", label: "Provider payout" },
-  { id: "rejected", label: "Failed transaction" },
+  { value: "all", label: "All" },
+  { value: "agent_payment", label: "Agent payments" },
+  { value: "deposit", label: "Deposits" },
+  { value: "withdrawal", label: "Withdrawals" },
+  { value: "provider_payout", label: "Payouts" },
+  { value: "rejected", label: "Rejected" },
 ] as const;
+type Filter = (typeof FILTERS)[number]["value"];
+
+const TX_LABEL: Record<string, string> = {
+  deposit: "Deposit",
+  withdrawal: "Withdrawal",
+  agent_payment: "Agent payment",
+  provider_payout: "Provider payout",
+};
 
 export default function TransactionsPage() {
   const { demoState } = useApp();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
+  const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Transaction | null>(null);
 
   const list = demoState.transactions.filter((t) => {
-    const matchFilter =
-      filter === "all"
-        ? true
-        : filter === "rejected"
-          ? t.status === "rejected"
-          : t.type === filter;
-    const q = query.toLowerCase();
+    const matchFilter = filter === "all" ? true : filter === "rejected" ? t.status === "rejected" : t.type === filter;
+    const q = query.trim().toLowerCase();
     const matchQuery =
       !q ||
       t.hash.toLowerCase().includes(q) ||
@@ -41,34 +55,24 @@ export default function TransactionsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Transactions</h1>
-        <p className="text-xs text-muted">
-          Inspect deposits, withdrawals, HTTP 402 agent settlements, and guardrail rejections.
-        </p>
-      </div>
+      <PageHeader
+        title="Transactions"
+        description="Every deposit, withdrawal, and agent payment, including the ones the contract rejected and why."
+      />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFilter(f.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                filter === f.id
-                  ? "bg-primary text-primary-fg"
-                  : "border border-border bg-surface text-muted hover:text-foreground"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+          <Segmented label="Transaction type" value={filter} onChange={setFilter} options={FILTERS} />
         </div>
-        <div className="relative w-full sm:w-64">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted" />
+        <div className="relative w-full lg:max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" aria-hidden="true" />
+          <label htmlFor="tx-search" className="sr-only">
+            Search transactions
+          </label>
           <Input
-            placeholder="Search hash, callID, provider..."
+            id="tx-search"
+            type="search"
+            placeholder="Search hash, callID, agent, provider"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-9"
@@ -77,87 +81,104 @@ export default function TransactionsPage() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Transaction Explorer</CardTitle>
-          <Badge variant="outline">{list.length} items</Badge>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-border text-muted">
-                <th className="py-2 pr-4 font-medium">Tx Hash</th>
-                <th className="py-2 pr-4 font-medium">Type</th>
-                <th className="py-2 pr-4 font-medium">Agent</th>
-                <th className="py-2 pr-4 font-medium">Provider</th>
-                <th className="py-2 pr-4 font-medium">Amount</th>
-                <th className="py-2 pr-4 font-medium">Timestamp</th>
-                <th className="py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {list.map((tx) => (
-                <tr
-                  key={tx.id}
-                  onClick={() => setSelected(tx)}
-                  className="hover:bg-surface-subtle/60 cursor-pointer transition-colors"
+        {list.length === 0 ? (
+          <EmptyState
+            title="No transactions match"
+            detail={demoState.transactions.length === 0 ? "Make a deposit to see your first transaction." : "Try another type or clear the search."}
+            action={
+              demoState.transactions.length > 0 ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setFilter("all");
+                    setQuery("");
+                  }}
                 >
-                  <td className="py-2.5 pr-4 font-mono">{tx.hash.slice(0, 16)}...</td>
-                  <td className="py-2.5 pr-4 capitalize">{tx.type.replace("_", " ")}</td>
-                  <td className="py-2.5 pr-4 text-muted">{tx.agent ?? "—"}</td>
-                  <td className="py-2.5 pr-4">{tx.provider ?? "—"}</td>
-                  <td className="py-2.5 pr-4 font-mono">{formatGnot(tx.amountUgnot)} GNOT</td>
-                  <td className="py-2.5 pr-4 text-muted">{formatUtcDate(tx.timestamp)}</td>
-                  <td className="py-2.5">
-                    <Badge variant={tx.status === "confirmed" ? "emerald" : "danger"}>{tx.status}</Badge>
-                  </td>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-[13px]">
+              <caption className="sr-only">Transactions. Select a row to see its details.</caption>
+              <thead>
+                <tr className="border-b border-border text-xs text-muted">
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium">Type</th>
+                  <th className="px-4 py-2 font-medium">Agent</th>
+                  <th className="px-4 py-2 font-medium">Provider</th>
+                  <th className="px-4 py-2 text-right font-medium">Amount</th>
+                  <th className="px-4 py-2 font-medium">Tx</th>
+                  <th className="px-4 py-2 text-right font-medium">Date</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {list.map((tx) => (
+                  <tr
+                    key={tx.id}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${TX_LABEL[tx.type] ?? tx.type}, ${formatGnot(tx.amountUgnot)} GNOT, ${tx.status}. Open details`}
+                    onClick={() => setSelected(tx)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelected(tx);
+                      }
+                    }}
+                    className="transition-colors hover:bg-hover focus-visible:bg-hover"
+                  >
+                    <td className="px-4 py-2.5">
+                      <TxStatusBadge status={tx.status} />
+                    </td>
+                    <td className="px-4 py-2.5 font-medium">{TX_LABEL[tx.type] ?? tx.type}</td>
+                    <td className="px-4 py-2.5 text-muted">{tx.agent ?? "-"}</td>
+                    <td className="px-4 py-2.5">{tx.provider ?? "-"}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Amount value={formatGnot(tx.amountUgnot)} />
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-muted">{tx.hash.slice(0, 14)}</td>
+                    <td className="px-4 py-2.5 text-right text-muted tabular-nums">{formatUtcDate(tx.timestamp)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       <Dialog
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
-        title="Transaction Details"
-        description={selected ? `Source: ${selected.source}` : undefined}
+        title="Transaction details"
+        description={selected ? (selected.source === "on-chain" ? "Read from chain" : "Demo data") : undefined}
       >
         {selected && (
-          <div className="space-y-3 text-xs">
-            <div className="rounded-md border border-border bg-surface-subtle p-3.5 space-y-2">
-              <div className="flex justify-between gap-2">
-                <span className="text-muted">Tx Hash</span>
-                <span className="font-mono break-all text-right">{selected.hash}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted">Type</span>
-                <span className="capitalize font-medium">{selected.type.replace("_", " ")}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted">Amount</span>
-                <span className="font-mono font-semibold">{formatGnot(selected.amountUgnot)} GNOT</span>
-              </div>
-              {selected.callID && (
-                <div className="flex justify-between">
-                  <span className="text-muted">402 callID</span>
-                  <span className="font-mono">{selected.callID}</span>
-                </div>
-              )}
-              {selected.blockHeight && (
-                <div className="flex justify-between">
-                  <span className="text-muted">Block Height</span>
-                  <span className="font-mono">#{selected.blockHeight}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-muted">Realm Reference</span>
-                <span className="font-mono">gno.land/r/tollbooth/tollbooth</span>
-              </div>
-            </div>
+          <div className="space-y-3">
+            <DetailList
+              rows={[
+                { label: "Status", value: <TxStatusBadge status={selected.status} /> },
+                { label: "Type", value: TX_LABEL[selected.type] ?? selected.type },
+                { label: "Amount", value: <Amount value={formatGnot(selected.amountUgnot)} /> },
+                ...(selected.agent ? [{ label: "Agent", value: selected.agent }] : []),
+                ...(selected.provider ? [{ label: "Provider", value: selected.provider }] : []),
+                ...(selected.callID
+                  ? [{ label: "callID", value: <span className="font-mono text-xs">{selected.callID}</span> }]
+                  : []),
+                ...(selected.blockHeight
+                  ? [{ label: "Block", value: <span className="font-mono">#{selected.blockHeight}</span> }]
+                  : []),
+                { label: "Tx hash", value: <span className="font-mono text-xs">{selected.hash}</span> },
+                { label: "Realm", value: <span className="font-mono text-xs">gno.land/r/tollbooth/tollbooth</span> },
+              ]}
+            />
             {selected.reason && (
-              <div className="rounded-md border border-red-500/25 bg-red-500/5 p-3 text-red-700 dark:text-red-300">
-                <strong>Rejection Reason:</strong> {selected.reason}
+              <div className="rounded-md bg-danger-bg px-3 py-2.5 text-[13px] text-danger">
+                <p className="font-medium">Why it was rejected</p>
+                <p className="mt-0.5 font-mono text-xs">{selected.reason}</p>
               </div>
             )}
           </div>

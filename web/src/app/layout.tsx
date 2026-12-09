@@ -14,14 +14,24 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Tollbooth — One Balance. Every Agent. Pay Per Call.",
+  title: "Tollbooth: pay-per-call payments for AI agents on Gno.land",
   description:
-    "Prepaid pay-per-call payment infrastructure for autonomous AI agents on Gno.land. Deposit once, authorize spending limits, and pay APIs and MCP tools per call.",
+    "Fund one GNOT balance, give each agent a per-call and daily limit, and let it pay for APIs and MCP tools one call at a time. Every payment settles on Gno.land before the provider responds.",
 };
+
+// Applies the saved theme before first paint so the page never flashes the wrong one.
+const themeScript = `try{var t=localStorage.getItem("tollbooth-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="min-h-full bg-background text-foreground">
         <AppProvider>{children}</AppProvider>
       </body>

@@ -1,16 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Bot, RefreshCw, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useApp } from "@/components/app-provider";
-import { CallsBarChart, SpendAreaChart } from "@/components/charts/spend-charts";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
-import { formatGnot, formatUtcTime, shortAddr } from "@/lib/utils";
+import { CallsBarChart, ChartLegend, SpendAreaChart } from "@/components/charts/spend-charts";
+import {
+  AgentStatusBadge,
+  Amount,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Meter,
+  PageHeader,
+  TxStatusBadge,
+  buttonClasses,
+} from "@/components/ui/primitives";
+import { cn, formatGnot, formatUtcTime, shortAddr } from "@/lib/utils";
+
+const TX_LABEL: Record<string, string> = {
+  deposit: "Deposit",
+  withdrawal: "Withdrawal",
+  agent_payment: "Agent payment",
+  provider_payout: "Provider payout",
+};
 
 export default function OverviewPage() {
-  const { mode, demoState, liveBalanceUgnot, liveRenderSvg, status, address, refresh } = useApp();
+  const { mode, demoState, liveBalanceUgnot, liveRenderSvg, status, address, refresh, refreshing } = useApp();
 
-  const balanceUgnot = mode === "live" ? (liveBalanceUgnot ?? 0) : demoState.balanceUgnot;
+  const balanceUgnot = mode === "live" ? liveBalanceUgnot : demoState.balanceUgnot;
   const totalSpentUgnot = demoState.transactions
     .filter((t) => t.type === "agent_payment" && t.status === "confirmed")
     .reduce((acc, t) => acc + t.amountUgnot, 0);
@@ -18,282 +39,260 @@ export default function OverviewPage() {
   const activeAgents = demoState.agents.filter((a) => a.status === "active").length;
   const totalDailyCap = demoState.agents.reduce((acc, a) => acc + a.dailyCapUgnot, 0);
   const totalDailySpent = demoState.agents.reduce((acc, a) => acc + a.spentTodayUgnot, 0);
-  const budgetPct = totalDailyCap > 0 ? Math.min(100, Math.round((totalDailySpent / totalDailyCap) * 100)) : 0;
+  const budgetPct = totalDailyCap > 0 ? Math.round((totalDailySpent / totalDailyCap) * 100) : 0;
+
+  // Agents closest to their daily limit first: that is what needs attention.
+  const agentsByPressure = [...demoState.agents].sort(
+    (a, b) => b.spentTodayUgnot / (b.dailyCapUgnot || 1) - a.spentTodayUgnot / (a.dailyCapUgnot || 1),
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
-          <p className="text-xs text-muted">
-            Prepaid escrow, agent spending guardrails, and settlement telemetry.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={refresh}>
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
-          </Button>
-          <Link href="/app/wallet">
-            <Button size="sm">
-              <ArrowDownLeft className="h-3.5 w-3.5" /> Deposit GNOT
+    <div className="space-y-8">
+      <PageHeader
+        title="Overview"
+        description="Your prepaid balance, how close each agent is to its daily limit, and the latest payments."
+        actions={
+          <>
+            <Button variant="secondary" size="sm" onClick={refresh} disabled={refreshing}>
+              <RefreshCw aria-hidden="true" className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+              {refreshing ? "Refreshing" : "Refresh"}
             </Button>
-          </Link>
-        </div>
-      </div>
+            <Link href="/app/wallet" className={buttonClasses("primary", "sm")}>
+              Deposit GNOT
+            </Link>
+          </>
+        }
+      />
 
-      {/* Hero Balance + Guardrail Budget Strip (Stripe x Anthropic Console) */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <Card className="lg:col-span-5 border-primary/20">
-          <CardContent className="pt-5 flex flex-col justify-between h-full gap-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-xs font-medium text-muted">Available Prepaid Escrow</div>
-                <div className="mt-1.5 text-3xl font-semibold tracking-tight font-mono tabular-nums">
-                  {formatGnot(balanceUgnot)} <span className="text-base font-normal text-muted">GNOT</span>
-                </div>
+      {/* Balance is the focal point: every agent call draws from it. */}
+      <Card className="grid lg:grid-cols-[1.3fr_2fr]">
+        <div className="flex flex-col justify-between gap-6 border-b border-border p-5 lg:border-b-0 lg:border-r">
+          <div>
+            <p className="text-sm text-muted">Prepaid balance</p>
+            {balanceUgnot === null ? (
+              <div className="mt-2">
+                <p className="text-2xl font-semibold tracking-tight">Unavailable</p>
+                <p className="mt-1 text-[13px] text-muted">
+                  {refreshing ? "Reading balance from the node." : "The node did not return a balance for this address."}
+                </p>
               </div>
-              <Badge variant={mode === "live" ? "emerald" : "warning"}>
-                {mode === "live" ? "On-chain" : "Demo data"}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between border-t border-border pt-3 text-xs">
-              <span className="font-mono text-muted">{shortAddr(address)}</span>
-              <div className="flex items-center gap-2">
-                <Link href="/app/wallet" className="text-primary font-medium hover:underline">
-                  Manage wallet →
-                </Link>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="lg:col-span-7 grid gap-4 sm:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xs font-medium text-muted">Settled Spend</CardTitle>
-              <Zap className="h-4 w-4 text-accent" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold font-mono tabular-nums">
-                {formatGnot(totalSpentUgnot)} <span className="text-xs font-normal text-muted">GNOT</span>
-              </div>
-              <p className="mt-1 text-[11px] text-muted">{demoState.services.length} active providers</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xs font-medium text-muted">API Calls</CardTitle>
-              <ArrowUpRight className="h-4 w-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-semibold font-mono tabular-nums">{totalCalls}</div>
-              <p className="mt-1 text-[11px] text-muted">HTTP 402 + Charge()</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xs font-medium text-muted">Daily Agent Budget</CardTitle>
-              <Bot className="h-4 w-4 text-primary" />
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div className="text-2xl font-semibold font-mono tabular-nums">
-                {activeAgents} / {demoState.agents.length}{" "}
-                <span className="text-xs font-normal text-muted">active</span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-surface-subtle overflow-hidden">
-                <div className="h-full bg-primary" style={{ width: `${budgetPct}%` }} />
-              </div>
-              <p className="text-[11px] text-muted tabular-nums">
-                {formatGnot(totalDailySpent)} / {formatGnot(totalDailyCap)} GNOT today
+            ) : (
+              <p className="mt-2 text-4xl font-semibold tracking-[-0.03em]">
+                <Amount value={formatGnot(balanceUgnot)} />
               </p>
-            </CardContent>
-          </Card>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+            <span className="font-mono text-muted">{shortAddr(address)}</span>
+            <Badge variant={mode === "live" ? "success" : "warning"}>
+              {mode === "live" ? "Read from chain" : "Demo data"}
+            </Badge>
+          </div>
         </div>
-      </div>
 
-      {/* Live On-chain Render SVG when in Live mode */}
+        <dl className="grid grid-cols-2 divide-border sm:grid-cols-3 sm:divide-x">
+          <div className="p-5">
+            <dt className="text-sm text-muted">Settled spend</dt>
+            <dd className="mt-2 text-xl font-semibold">
+              <Amount value={formatGnot(totalSpentUgnot)} />
+            </dd>
+          </div>
+          <div className="p-5">
+            <dt className="text-sm text-muted">Paid calls</dt>
+            <dd className="mt-2 font-mono text-xl font-semibold tabular-nums">{totalCalls.toLocaleString("en-US")}</dd>
+          </div>
+          <div className="col-span-2 border-t border-border p-5 sm:col-span-1 sm:border-t-0">
+            <dt className="text-sm text-muted">Spent today, all agents</dt>
+            <dd className="mt-2 space-y-2">
+              <p className="font-mono text-xl font-semibold tabular-nums">
+                {budgetPct}%<span className="ml-1 font-sans text-sm font-normal text-muted">of daily limits</span>
+              </p>
+              <Meter pct={budgetPct} label="Share of combined daily limits spent today" />
+              <p className="text-xs text-muted tabular-nums">
+                {formatGnot(totalDailySpent)} of {formatGnot(totalDailyCap)} GNOT · {activeAgents} of{" "}
+                {demoState.agents.length} agents active
+              </p>
+            </dd>
+          </div>
+        </dl>
+      </Card>
+
       {mode === "live" && (
         <Card>
           <CardHeader>
-            <CardTitle>Live On-Chain `gnoweb` Dashboard (`Render(&quot;u/{shortAddr(address)}&quot;)`)</CardTitle>
-            <Badge variant={status.connected ? "emerald" : "danger"}>
-              {status.connected ? "Verified On-chain SVG" : "RPC Offline"}
-            </Badge>
+            <CardTitle>On-chain dashboard</CardTitle>
+            <span className="font-mono text-xs text-muted">Render(&quot;u/{shortAddr(address)}&quot;)</span>
           </CardHeader>
           <CardContent>
             {liveRenderSvg ? (
               <div className="overflow-x-auto rounded-md border border-border bg-[#14110f] p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={liveRenderSvg} alt="On-chain Tollbooth SVG Dashboard" className="max-w-full h-auto" />
+                <img
+                  src={liveRenderSvg}
+                  alt="Balance and receipts rendered by the Tollbooth realm"
+                  width={720}
+                  height={320}
+                  className="h-auto max-w-full"
+                />
               </div>
             ) : (
-              <p className="text-xs text-muted">
-                {status.connected
-                  ? "No SVG returned for this address yet."
-                  : "Connect a local gnodev node at 127.0.0.1:26657 to render the live contract SVG."}
-              </p>
+              <EmptyState
+                title={status.connected ? "Nothing rendered yet" : "Node not reachable"}
+                detail={
+                  status.connected
+                    ? "The realm returned no SVG for this address. Make a deposit first."
+                    : "Start gnodev on 127.0.0.1:26657 to see the realm's own render of your account."
+                }
+              />
             )}
           </CardContent>
         </Card>
       )}
 
-      {/* Charts */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <Card className="lg:col-span-6">
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Spending Velocity (GNOT)</CardTitle>
-            <Badge variant="outline">Last 7 days</Badge>
+            <CardTitle>Agents by daily limit used</CardTitle>
+            <Link href="/app/agents" className="text-[13px] text-muted hover:text-foreground">
+              Manage agents
+            </Link>
+          </CardHeader>
+          {agentsByPressure.length === 0 ? (
+            <EmptyState
+              title="No agents yet"
+              detail="Authorize an agent address and give it a per-call and daily limit."
+              action={
+                <Link href="/app/agents" className={buttonClasses("secondary", "sm")}>
+                  Authorize an agent
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {agentsByPressure.map((ag) => {
+                const pct = ag.dailyCapUgnot > 0 ? Math.round((ag.spentTodayUgnot / ag.dailyCapUgnot) * 100) : 0;
+                return (
+                  <li key={ag.id} className="space-y-2 px-4 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{ag.name}</p>
+                        <p className="font-mono text-xs text-muted">{shortAddr(ag.address)}</p>
+                      </div>
+                      <AgentStatusBadge status={ag.status} />
+                    </div>
+                    <Meter pct={pct} label={`${ag.name} daily limit used`} />
+                    <div className="flex justify-between text-xs text-muted tabular-nums">
+                      <span>{formatGnot(ag.spentTodayUgnot)} GNOT spent today</span>
+                      <span>limit {formatGnot(ag.dailyCapUgnot)}</span>
+                    </div>
+                    {ag.lastError && <p className="text-xs text-danger">{ag.lastError}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Services your agents use</CardTitle>
+            <Link href="/app/marketplace" className="text-[13px] text-muted hover:text-foreground">
+              Marketplace
+            </Link>
+          </CardHeader>
+          {demoState.services.length === 0 ? (
+            <EmptyState title="No services listed" detail="Providers appear here once they register on-chain." />
+          ) : (
+            <ul className="divide-y divide-border">
+              {demoState.services.map((svc) => (
+                <li key={svc.id}>
+                  <Link
+                    href={`/app/marketplace/${svc.id}`}
+                    className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-hover"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{svc.name}</p>
+                      <p className="text-xs text-muted">{svc.totalCalls.toLocaleString("en-US")} calls</p>
+                    </div>
+                    <span className="shrink-0 text-[13px]">
+                      <Amount value={formatGnot(svc.pricePerCallUgnot)} unit="/ call" />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Latest payments</CardTitle>
+          <Link href="/app/transactions" className="text-[13px] text-muted hover:text-foreground">
+            All transactions
+          </Link>
+        </CardHeader>
+        {demoState.transactions.length === 0 ? (
+          <EmptyState title="No payments yet" detail="Deposits and agent payments show up here as they settle." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted">
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium">What</th>
+                  <th className="px-4 py-2 font-medium">Agent</th>
+                  <th className="px-4 py-2 text-right font-medium">Amount</th>
+                  <th className="px-4 py-2 font-medium">Tx</th>
+                  <th className="px-4 py-2 text-right font-medium">Time</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {demoState.transactions.slice(0, 6).map((tx) => (
+                  <tr key={tx.id}>
+                    <td className="px-4 py-2.5">
+                      <TxStatusBadge status={tx.status} />
+                    </td>
+                    <td className="px-4 py-2.5 font-medium">{tx.provider ?? TX_LABEL[tx.type] ?? tx.type}</td>
+                    <td className="px-4 py-2.5 text-muted">{tx.agent ?? "-"}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Amount value={formatGnot(tx.amountUgnot)} />
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-muted">{tx.hash.slice(0, 12)}</td>
+                    <td className="px-4 py-2.5 text-right text-muted tabular-nums">{formatUtcTime(tx.timestamp)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>GNOT spent per day</CardTitle>
+            <span className="text-xs text-muted">Last 7 days</span>
           </CardHeader>
           <CardContent>
             <SpendAreaChart data={demoState.dailySeries} />
           </CardContent>
         </Card>
-
-        <Card className="lg:col-span-6">
+        <Card>
           <CardHeader>
-            <CardTitle>Paid Calls vs Guardrail Rejections</CardTitle>
-            <Badge variant="outline">402 Settlements</Badge>
+            <CardTitle>Paid vs rejected calls per day</CardTitle>
+            <ChartLegend
+              items={[
+                { label: "Paid", color: "var(--text)" },
+                { label: "Rejected", color: "var(--danger)" },
+              ]}
+            />
           </CardHeader>
           <CardContent>
             <CallsBarChart data={demoState.dailySeries} />
           </CardContent>
         </Card>
       </div>
-
-      {/* Agent Guardrails + Popular Endpoints */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <Card className="lg:col-span-6">
-          <CardHeader>
-            <CardTitle>Agent Spending Guardrails</CardTitle>
-            <Link href="/app/agents" className="text-xs font-medium text-primary hover:underline">
-              Manage agents →
-            </Link>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {demoState.agents.map((ag) => {
-              const pct = Math.min(100, Math.round((ag.spentTodayUgnot / ag.dailyCapUgnot) * 100));
-              return (
-                <div key={ag.id} className="rounded-md border border-border bg-surface-subtle/40 p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      {ag.status === "limit_reached" ? (
-                        <ShieldAlert className="h-4 w-4 text-red-500 shrink-0" />
-                      ) : (
-                        <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
-                      )}
-                      <div>
-                        <div className="text-sm font-medium">{ag.name}</div>
-                        <div className="font-mono text-[11px] text-muted">{shortAddr(ag.address)}</div>
-                      </div>
-                    </div>
-                    <Badge variant={ag.status === "active" ? "emerald" : "danger"}>
-                      {ag.status === "limit_reached" ? "Cap Reached" : ag.status}
-                    </Badge>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-muted tabular-nums">
-                      <span>Spent today: {formatGnot(ag.spentTodayUgnot)} GNOT</span>
-                      <span>Cap: {formatGnot(ag.dailyCapUgnot)} GNOT</span>
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-surface-subtle overflow-hidden">
-                      <div
-                        className={ag.status === "limit_reached" ? "h-full bg-red-500" : "h-full bg-primary"}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                  {ag.lastError && (
-                    <p className="text-[11px] text-red-600 dark:text-red-400">{ag.lastError}</p>
-                  )}
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-6">
-          <CardHeader>
-            <CardTitle>Popular Paid Endpoints</CardTitle>
-            <Link href="/app/marketplace" className="text-xs font-medium text-primary hover:underline">
-              Browse marketplace →
-            </Link>
-          </CardHeader>
-          <CardContent>
-            <div className="divide-y divide-border">
-              {demoState.services.map((svc) => (
-                <Link
-                  key={svc.id}
-                  href={`/app/marketplace/${svc.id}`}
-                  className="flex items-center justify-between py-3 hover:bg-surface-subtle/60 px-2 rounded transition-colors"
-                >
-                  <div>
-                    <div className="text-sm font-medium">{svc.name}</div>
-                    <div className="text-xs text-muted">
-                      {svc.category} · {svc.integrationType}
-                    </div>
-                  </div>
-                  <div className="text-right tabular-nums">
-                    <div className="font-mono text-xs font-medium text-primary">
-                      {formatGnot(svc.pricePerCallUgnot)} GNOT/call
-                    </div>
-                    <div className="text-[11px] text-muted">{svc.totalCalls} calls</div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Recent Transactions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Settlement Ledger</CardTitle>
-          <Link href="/app/transactions" className="text-xs font-medium text-primary hover:underline">
-            View explorer →
-          </Link>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-border text-muted">
-                <th className="py-2 pr-4 font-medium">Tx Hash</th>
-                <th className="py-2 pr-4 font-medium">Provider / Type</th>
-                <th className="py-2 pr-4 font-medium">Agent</th>
-                <th className="py-2 pr-4 font-medium">Amount</th>
-                <th className="py-2 pr-4 font-medium">Status</th>
-                <th className="py-2 font-medium">Time</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {demoState.transactions.slice(0, 5).map((tx) => (
-                <tr key={tx.id}>
-                  <td className="py-2.5 pr-4 font-mono">{tx.hash.slice(0, 14)}...</td>
-                  <td className="py-2.5 pr-4 font-medium">{tx.provider ?? tx.type}</td>
-                  <td className="py-2.5 pr-4 text-muted">{tx.agent ?? "—"}</td>
-                  <td className="py-2.5 pr-4 font-mono tabular-nums">{formatGnot(tx.amountUgnot)} GNOT</td>
-                  <td className="py-2.5 pr-4">
-                    <Badge
-                      variant={
-                        tx.status === "confirmed"
-                          ? "emerald"
-                          : tx.status === "rejected"
-                            ? "danger"
-                            : "warning"
-                      }
-                    >
-                      {tx.status}
-                    </Badge>
-                  </td>
-                  <td className="py-2.5 text-muted">{formatUtcTime(tx.timestamp)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
     </div>
   );
 }

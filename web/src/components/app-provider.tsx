@@ -29,6 +29,7 @@ interface AppContextValue {
   demoState: DemoStoreState;
   adapter: ChainAdapter;
   refresh: () => Promise<void>;
+  refreshing: boolean;
   notify: (title: string, detail?: string, kind?: ToastMsg["kind"]) => void;
   lastGnokeyCmd: string | null;
   clearGnokeyCmd: () => void;
@@ -47,6 +48,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [liveRenderSvg, setLiveRenderSvg] = useState<string | null>(null);
   const [lastGnokeyCmd, setLastGnokeyCmd] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
   const [status, setStatus] = useState<ChainStatus>({
     mode: "demo",
     connected: true,
@@ -68,25 +70,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (mode === "demo") {
-      setDemoState(loadDemoState());
-      setStatus(await demoAdapter.getStatus());
-      setLiveBalanceUgnot(null);
-      setLiveRenderSvg(null);
-      return;
-    }
-    const st = await gnoAdapter.getStatus();
-    setStatus(st);
-    if (st.connected) {
-      const [bal, rend] = await Promise.all([
-        gnoAdapter.getBalance(address),
-        gnoAdapter.renderDashboard(`u/${address}`),
-      ]);
-      setLiveBalanceUgnot(bal.error ? null : bal.ugnot);
-      setLiveRenderSvg(rend.svgDataUri ?? null);
-    } else {
-      setLiveBalanceUgnot(null);
-      setLiveRenderSvg(null);
+    setRefreshing(true);
+    try {
+      if (mode === "demo") {
+        setDemoState(loadDemoState());
+        setStatus(await demoAdapter.getStatus());
+        setLiveBalanceUgnot(null);
+        setLiveRenderSvg(null);
+        return;
+      }
+      const st = await gnoAdapter.getStatus();
+      setStatus(st);
+      if (st.connected) {
+        const [bal, rend] = await Promise.all([
+          gnoAdapter.getBalance(address),
+          gnoAdapter.renderDashboard(`u/${address}`),
+        ]);
+        setLiveBalanceUgnot(bal.error ? null : bal.ugnot);
+        setLiveRenderSvg(rend.svgDataUri ?? null);
+      } else {
+        setLiveBalanceUgnot(null);
+        setLiveRenderSvg(null);
+      }
+    } finally {
+      setRefreshing(false);
     }
   }, [mode, address, demoAdapter, gnoAdapter]);
 
@@ -100,12 +107,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refresh]);
 
+  // The inline script in layout.tsx already applied the saved theme; read it back.
+  useEffect(() => {
+    if (document.documentElement.classList.contains("dark")) {
+      Promise.resolve().then(() => setTheme("dark"));
+    }
+  }, []);
+
   const toggleTheme = useCallback(() => {
-    setTheme((t) => {
-      const next = t === "light" ? "dark" : "light";
-      document.documentElement.classList.toggle("dark", next === "dark");
-      return next;
-    });
+    const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+    document.documentElement.classList.toggle("dark", next === "dark");
+    try {
+      localStorage.setItem("tollbooth-theme", next);
+    } catch {
+      /* storage blocked: theme still applies for this visit */
+    }
+    setTheme(next);
   }, []);
 
   const setMode = useCallback((m: NetworkMode) => {
@@ -122,7 +139,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!hasAdena()) {
       notify(
         "Adena wallet unavailable",
-        "Install Adena browser extension or use the gnokey CLI command in Live actions.",
+        "Install the Adena extension, or copy the gnokey command shown after a live action.",
         "error",
       );
       return;
@@ -167,6 +184,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         demoState,
         adapter,
         refresh,
+        refreshing,
         notify,
         lastGnokeyCmd,
         clearGnokeyCmd: () => setLastGnokeyCmd(null),
@@ -174,30 +192,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {toasts.length > 0 && (
-        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm">
-          {toasts.map((t) => (
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col items-end gap-2 sm:left-auto sm:max-w-sm"
+      >
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            role={t.kind === "error" ? "alert" : "status"}
+            className="pointer-events-auto w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm shadow-[0_8px_30px_rgba(0,0,0,0.12)]"
+          >
             <div
-              key={t.id}
-              className="rounded-lg border border-border bg-surface px-4 py-3 shadow-lg text-sm"
+              className={
+                t.kind === "error"
+                  ? "font-medium text-danger"
+                  : t.kind === "success"
+                    ? "font-medium text-paid"
+                    : "font-medium text-foreground"
+              }
             >
-              <div className="font-medium text-foreground flex items-center gap-2">
-                <span
-                  className={
-                    t.kind === "success"
-                      ? "h-2 w-2 rounded-full bg-emerald-500"
-                      : t.kind === "error"
-                        ? "h-2 w-2 rounded-full bg-red-500"
-                        : "h-2 w-2 rounded-full bg-accent"
-                  }
-                />
-                {t.title}
-              </div>
-              {t.detail && <p className="mt-1 text-xs text-muted break-all">{t.detail}</p>}
+              {t.title}
             </div>
-          ))}
-        </div>
-      )}
+            {t.detail && <p className="mt-0.5 break-words text-[13px] text-muted">{t.detail}</p>}
+          </div>
+        ))}
+      </div>
     </AppContext.Provider>
   );
 }

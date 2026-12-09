@@ -2,11 +2,24 @@
 
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Coins, Plus, UserCheck } from "lucide-react";
 import { useForm, useFormState } from "react-hook-form";
 import { z } from "zod";
 import { useApp } from "@/components/app-provider";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Label } from "@/components/ui/primitives";
+import {
+  Amount,
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  DialogActions,
+  EmptyState,
+  FieldError,
+  Input,
+  Label,
+  PageHeader,
+  Select,
+} from "@/components/ui/primitives";
 import { registerProviderSchema } from "@/lib/domain/schemas";
 import { formatGnot, gnotToUgnot, shortAddr } from "@/lib/utils";
 
@@ -15,12 +28,13 @@ type ProviderFormValues = z.infer<typeof registerProviderSchema>;
 export default function ProvidersPage() {
   const { demoState, address, adapter, handleTxResult } = useApp();
   const [open, setOpen] = useState(false);
+  const [claiming, setClaiming] = useState(false);
 
   const form = useForm<ProviderFormValues>({
     resolver: zodResolver(registerProviderSchema) as never,
     defaultValues: { name: "", priceGnot: 0.02, category: "AI", description: "" },
   });
-  const { errors } = useFormState({ control: form.control });
+  const { errors, isSubmitting } = useFormState({ control: form.control });
 
   const totalPending = demoState.providers.reduce((a, p) => a + p.pendingEarningsUgnot, 0);
   const totalClaimed = demoState.providers.reduce((a, p) => a + p.claimedEarningsUgnot, 0);
@@ -30,153 +44,158 @@ export default function ProvidersPage() {
     const res = await adapter.registerProvider(address, vals.name, gnotToUgnot(vals.priceGnot));
     setOpen(false);
     form.reset();
-    handleTxResult(res, `Registered provider "${vals.name}"`);
+    handleTxResult(res, `Registered ${vals.name}`);
   };
 
   const handleClaim = async () => {
+    setClaiming(true);
     const res = await adapter.claimEarnings(address);
-    handleTxResult(res, "Claimed provider earnings");
+    setClaiming(false);
+    handleTxResult(res, "Earnings claimed");
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Providers</h1>
-          <p className="text-xs text-muted">
-            Register APIs/MCP tools, configure per-unit pricing, and claim on-chain GNOT earnings.
+    <div className="space-y-8">
+      <PageHeader
+        title="Providers"
+        description="Sell an API or MCP tool per call. Payments collect here as unclaimed earnings until you claim them to your wallet."
+        actions={
+          <>
+            <Button variant="secondary" size="sm" onClick={handleClaim} disabled={claiming || totalPending === 0}>
+              {claiming ? "Claiming" : "Claim earnings"}
+            </Button>
+            <Button size="sm" onClick={() => setOpen(true)}>
+              Register provider
+            </Button>
+          </>
+        }
+      />
+
+      <Card className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-border">
+        <div className="border-b border-r border-border p-5 lg:border-b-0 lg:border-r-0">
+          <p className="text-sm text-muted">Ready to claim</p>
+          <p className="mt-2 text-xl font-semibold text-paid">
+            <Amount value={formatGnot(totalPending)} />
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleClaim}>
-            <Coins className="h-3.5 w-3.5" /> Claim Earnings
-          </Button>
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> Register Provider
-          </Button>
+        <div className="border-b border-border p-5 lg:border-b-0">
+          <p className="text-sm text-muted">Claimed</p>
+          <p className="mt-2 text-xl font-semibold">
+            <Amount value={formatGnot(totalClaimed)} />
+          </p>
         </div>
-      </div>
+        <div className="border-r border-border p-5 lg:border-r-0">
+          <p className="text-sm text-muted">Earned, all time</p>
+          <p className="mt-2 text-xl font-semibold">
+            <Amount value={formatGnot(totalPending + totalClaimed)} />
+          </p>
+        </div>
+        <div className="p-5">
+          <p className="text-sm text-muted">Calls served</p>
+          <p className="mt-2 font-mono text-xl font-semibold tabular-nums">{totalCalls.toLocaleString("en-US")}</p>
+        </div>
+      </Card>
 
-      {/* Provider metrics */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xs text-muted">Total Earnings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-mono font-semibold">
-              {formatGnot(totalPending + totalClaimed)} GNOT
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xs text-muted">Pending Earnings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-mono font-semibold text-primary">
-              {formatGnot(totalPending)} GNOT
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xs text-muted">Claimed Earnings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-mono font-semibold">{formatGnot(totalClaimed)} GNOT</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xs text-muted">Total Calls Served</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-mono font-semibold">{totalCalls.toLocaleString("en-US")}</div>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Registered providers</CardTitle>
+        </CardHeader>
+        {demoState.providers.length === 0 ? (
+          <EmptyState
+            title="No providers yet"
+            detail="Register a handle and a price per call. Agents can pay you as soon as the transaction confirms."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted">
+                  <th className="px-4 py-2 font-medium">Provider</th>
+                  <th className="px-4 py-2 text-right font-medium">Price per unit</th>
+                  <th className="px-4 py-2 text-right font-medium">Calls</th>
+                  <th className="px-4 py-2 text-right font-medium">Unclaimed</th>
+                  <th className="px-4 py-2 text-right font-medium">Claimed</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {demoState.providers.map((p) => (
+                  <tr key={p.name}>
+                    <td className="px-4 py-3">
+                      <p className="font-mono font-medium">{p.name}</p>
+                      <p className="font-mono text-xs text-muted">{shortAddr(p.address)}</p>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Amount value={formatGnot(p.pricePerUnitUgnot)} />
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums">{p.totalCalls.toLocaleString("en-US")}</td>
+                    <td className="px-4 py-3 text-right text-paid">
+                      <Amount value={formatGnot(p.pendingEarningsUgnot)} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Amount value={formatGnot(p.claimedEarningsUgnot)} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
 
-      {/* Registered Providers */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {demoState.providers.map((p) => (
-          <Card key={p.name}>
-            <CardHeader>
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                  <UserCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <CardTitle className="font-mono">{p.name}</CardTitle>
-                  <div className="text-[11px] font-mono text-muted">{shortAddr(p.address)}</div>
-                </div>
-              </div>
-              <Badge variant="emerald">{formatGnot(p.pricePerUnitUgnot)} GNOT/unit</Badge>
-            </CardHeader>
-            <CardContent className="grid grid-cols-3 gap-3 text-xs pt-2">
-              <div>
-                <div className="text-muted">Calls</div>
-                <div className="font-mono font-semibold">{p.totalCalls}</div>
-              </div>
-              <div>
-                <div className="text-muted">Pending</div>
-                <div className="font-mono font-semibold text-primary">
-                  {formatGnot(p.pendingEarningsUgnot)} GNOT
-                </div>
-              </div>
-              <div>
-                <div className="text-muted">Claimed</div>
-                <div className="font-mono font-semibold">{formatGnot(p.claimedEarningsUgnot)} GNOT</div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Register Provider Dialog */}
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="Register API / MCP Provider"
-        description="Creates an on-chain provider record on r/tollbooth."
+        title="Register provider"
+        description="Creates a provider record in the Tollbooth realm. Agents pay this handle when they call your service."
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div>
-            <Label htmlFor="prov-name">Provider Handle</Label>
-            <Input id="prov-name" placeholder="e.g. weather_oracle" className="font-mono" {...form.register("name")} />
-            {errors.name && <p className="mt-1 text-xs text-red-600">{errors.name.message}</p>}
+            <Label htmlFor="prov-name">Handle</Label>
+            <Input
+              id="prov-name"
+              placeholder="weather_oracle"
+              className="font-mono"
+              autoComplete="off"
+              spellCheck={false}
+              aria-invalid={Boolean(errors.name)}
+              {...form.register("name")}
+            />
+            <FieldError message={errors.name?.message} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="prov-price">Price / Unit (GNOT)</Label>
-              <Input id="prov-price" type="number" step="0.001" {...form.register("priceGnot")} />
-              {errors.priceGnot && <p className="mt-1 text-xs text-red-600">{errors.priceGnot.message}</p>}
+              <Label htmlFor="prov-price">Price per unit (GNOT)</Label>
+              <Input id="prov-price" type="number" step="0.001" inputMode="decimal" aria-invalid={Boolean(errors.priceGnot)} {...form.register("priceGnot")} />
+              <FieldError message={errors.priceGnot?.message} />
             </div>
             <div>
               <Label htmlFor="prov-cat">Category</Label>
-              <select
-                id="prov-cat"
-                {...form.register("category")}
-                className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm"
-              >
+              <Select id="prov-cat" {...form.register("category")}>
                 <option value="Finance">Finance</option>
                 <option value="Research">Research</option>
                 <option value="AI">AI</option>
                 <option value="Analytics">Analytics</option>
-              </select>
+              </Select>
             </div>
           </div>
           <div>
-            <Label htmlFor="prov-desc">Service Description</Label>
-            <Input id="prov-desc" placeholder="What does this API/MCP tool return?" {...form.register("description")} />
-            {errors.description && <p className="mt-1 text-xs text-red-600">{errors.description.message}</p>}
+            <Label htmlFor="prov-desc">What a call returns</Label>
+            <Input
+              id="prov-desc"
+              placeholder="Hourly forecast for a city, as JSON"
+              aria-invalid={Boolean(errors.description)}
+              {...form.register("description")}
+            />
+            <FieldError message={errors.description?.message} />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>
+          <DialogActions>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">Register Provider</Button>
-          </div>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Registering" : "Register provider"}
+            </Button>
+          </DialogActions>
         </form>
       </Dialog>
     </div>

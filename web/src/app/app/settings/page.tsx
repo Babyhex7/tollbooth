@@ -1,74 +1,87 @@
 "use client";
 
 import { useApp } from "@/components/app-provider";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { Badge, Button, Card, CardHeader, CardTitle, DetailList, PageHeader, Segmented } from "@/components/ui/primitives";
+
+function Row({ title, detail, control }: { title: string; detail: React.ReactNode; control: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{title}</p>
+        <div className="mt-0.5 break-all text-[13px] text-muted">{detail}</div>
+      </div>
+      <div className="shrink-0">{control}</div>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
-  const { mode, setMode, theme, toggleTheme, status, address, connectWallet } = useApp();
+  const { mode, setMode, theme, toggleTheme, status, address, walletConnected, connectWallet } = useApp();
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-xs text-muted">Network mode, Gno.land RPC configuration, and appearance.</p>
-      </div>
+    <div className="max-w-3xl space-y-8">
+      <PageHeader title="Settings" description="Where the dashboard reads data from, which wallet signs, and how it looks." />
 
       <Card>
         <CardHeader>
-          <CardTitle>Network & Data Source</CardTitle>
-          <Badge variant={status.connected ? "emerald" : "danger"}>
-            {status.connected ? "Connected" : "Offline"}
+          <CardTitle>Network</CardTitle>
+          <Badge variant={mode === "demo" ? "warning" : status.connected ? "success" : "danger"}>
+            {mode === "demo" ? "Demo data" : status.connected ? "Connected" : "Offline"}
           </Badge>
         </CardHeader>
-        <CardContent className="space-y-4 text-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="font-medium text-foreground">Execution Mode</div>
-              <div className="text-muted">Demo sandbox uses localStorage; Live mode queries Gno JSON-RPC.</div>
-            </div>
-            <div className="flex gap-2">
-              <Button size="sm" variant={mode === "demo" ? "primary" : "outline"} onClick={() => setMode("demo")}>
-                Demo
-              </Button>
-              <Button size="sm" variant={mode === "live" ? "primary" : "outline"} onClick={() => setMode("live")}>
-                Live RPC
-              </Button>
-            </div>
+        <div className="divide-y divide-border">
+          <Row
+            title="Data source"
+            detail="Demo keeps everything in this browser. Live reads and writes through a Gno JSON-RPC node."
+            control={
+              <Segmented
+                label="Data source"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: "demo", label: "Demo" },
+                  { value: "live", label: "Live" },
+                ]}
+              />
+            }
+          />
+          <div className="px-4 py-4">
+            <DetailList
+              rows={[
+                { label: "RPC URL", value: <span className="font-mono text-xs">{status.rpcUrl}</span> },
+                { label: "Chain ID", value: <span className="font-mono text-xs">{status.chainId}</span> },
+                { label: "Namespace", value: <span className="font-mono text-xs">{status.namespace}</span> },
+                { label: "Realm", value: <span className="font-mono text-xs">{status.realmPath}</span> },
+              ]}
+            />
           </div>
-
-          <div className="rounded-md border border-border bg-surface-subtle p-3.5 space-y-1.5 font-mono">
-            <div>RPC URL: {status.rpcUrl}</div>
-            <div>Chain ID: {status.chainId}</div>
-            <div>Namespace: {status.namespace}</div>
-            <div>Realm Path: {status.realmPath}</div>
-          </div>
-        </CardContent>
+        </div>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Wallet & Appearance</CardTitle>
+          <CardTitle>Wallet and appearance</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 text-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="font-medium text-foreground">Active Address</div>
-              <div className="font-mono text-muted">{address}</div>
-            </div>
-            <Button size="sm" variant="outline" onClick={connectWallet}>
-              Connect Wallet
-            </Button>
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="font-medium text-foreground">Color Theme</div>
-              <div className="text-muted">Current: {theme}</div>
-            </div>
-            <Button size="sm" variant="outline" onClick={toggleTheme}>
-              Switch to {theme === "light" ? "Dark" : "Light"}
-            </Button>
-          </div>
-        </CardContent>
+        <div className="divide-y divide-border">
+          <Row
+            title="Signing address"
+            detail={<span className="font-mono">{address}</span>}
+            control={
+              <Button size="sm" variant="secondary" onClick={connectWallet} disabled={walletConnected}>
+                {walletConnected ? "Connected" : mode === "demo" ? "Connect demo wallet" : "Connect Adena"}
+              </Button>
+            }
+          />
+          <Row
+            title="Theme"
+            detail={`Using the ${theme} theme. Your choice is saved in this browser.`}
+            control={
+              <Button size="sm" variant="secondary" onClick={toggleTheme}>
+                Use {theme === "light" ? "dark" : "light"} theme
+              </Button>
+            }
+          />
+        </div>
       </Card>
     </div>
   );

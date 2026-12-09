@@ -1,140 +1,56 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Play } from "lucide-react";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { Check, Copy } from "lucide-react";
+import { useApp } from "@/components/app-provider";
+import { Badge, Button, Card, CardHeader, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { cn } from "@/lib/utils";
 
-const TEN_STEPS = [
-  { step: 1, actor: "User", title: "Deposit GNOT", detail: "User calls Deposit() with GNOT attached into prepaid escrow." },
-  { step: 2, actor: "User", title: "Authorize Agent", detail: "User sets MaxPerCall and DailyCap for an agent address." },
-  { step: 3, actor: "Agent", title: "Discover Paid Tool", detail: "Agent selects a paid MCP tool or REST API endpoint." },
-  { step: 4, actor: "Agent", title: "Request Service", detail: "Agent sends initial request without a callID receipt." },
-  { step: 5, actor: "Provider", title: "HTTP 402 Challenge", detail: "Provider returns 402 with provider address, amount, unique callID, and service info." },
-  { step: 6, actor: "MCP Bridge", title: "Submit Charge()", detail: "Bridge calls Tollbooth.Charge(owner, provider, units, callID) on-chain." },
-  { step: 7, actor: "Contract", title: "Validate Guardrails", detail: "Contract checks authorization, balance, MaxPerCall, DailyCap, and replay callID." },
-  { step: 8, actor: "Contract", title: "Settle On-chain", detail: "Debits owner escrow, credits provider earnings, records Receipt." },
-  { step: 9, actor: "Provider", title: "Verify IsPaid()", detail: "Provider queries Tollbooth.IsPaid(provider, callID, amount) directly on Gno.land." },
-  { step: 10, actor: "Provider", title: "Release Content", detail: "Only after on-chain verification succeeds, provider returns the protected response." },
+const STEPS = [
+  { actor: "Owner", title: "Deposit GNOT", detail: "The owner calls Deposit() with GNOT attached. It becomes the prepaid balance every agent draws from." },
+  { actor: "Owner", title: "Authorize an agent", detail: "The owner sets a per-call limit (MaxPerCall) and a daily limit (DailyCap) for one agent address." },
+  { actor: "Agent", title: "Pick a paid tool", detail: "The agent chooses a paid MCP tool or REST endpoint from the marketplace." },
+  { actor: "Agent", title: "Call without payment", detail: "The first request goes out with no callID header." },
+  { actor: "Provider", title: "Answer with 402", detail: "The provider replies 402 Payment Required with its address, the amount, a fresh callID, and the service name." },
+  { actor: "Bridge", title: "Submit Charge()", detail: "The MCP bridge signs Charge(owner, provider, units, callID) on Gno.land for the agent." },
+  { actor: "Contract", title: "Check the limits", detail: "The realm checks the agent is authorized, the balance covers it, both limits hold, and the callID is unused." },
+  { actor: "Contract", title: "Settle", detail: "The realm debits the owner, credits the provider's unclaimed earnings, and stores a receipt under the callID." },
+  { actor: "Provider", title: "Verify IsPaid()", detail: "The provider queries IsPaid(provider, callID, amount) on-chain instead of trusting the agent." },
+  { actor: "Provider", title: "Return the result", detail: "Only after IsPaid() returns true does the provider send the response. Each callID is served once." },
 ];
 
-export default function DeveloperPage() {
-  const [activeStep, setActiveStep] = useState(1);
+const PACKAGES = [
+  {
+    path: "p/<ns>/meter",
+    kind: "Package",
+    body: "The metering ledger on its own: accounts, allowances, Deposit, Withdraw, Charge, IsPaid, and callID receipts that block replays. Import it into any realm.",
+  },
+  {
+    path: "r/<ns>/tollbooth",
+    kind: "Realm",
+    body: "The deployed app: prepaid balances, agent authorization, provider registration, ClaimEarnings(), and a Render() that draws each account as SVG.",
+  },
+  {
+    path: "r/<ns>/premiumprompts",
+    kind: "Example realm",
+    body: "Imports p/<ns>/meter with its own ledger to sell prompt unlocks. Shows the package works outside Tollbooth.",
+  },
+];
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Developer Portal</h1>
-        <p className="text-xs text-muted">
-          Integrate Gno smart contracts, HTTP 402 Paywall SDK, and the Tollbooth MCP Bridge.
-        </p>
-      </div>
-
-      {/* Interactive 10-step Payment Flow */}
-      <Card>
-        <CardHeader>
-          <div>
-            <CardTitle>Core HTTP 402 Payment Flow (10 Steps)</CardTitle>
-            <p className="text-xs text-muted mt-0.5">
-              Payment is verified on-chain before protected content is released.
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setActiveStep((s) => (s >= 10 ? 1 : s + 1))}
-          >
-            <Play className="h-3.5 w-3.5" /> Next Step ({activeStep}/10)
-          </Button>
-        </CardHeader>
-        <CardContent className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-          {TEN_STEPS.map((s) => {
-            const done = s.step < activeStep;
-            const current = s.step === activeStep;
-            return (
-              <button
-                key={s.step}
-                type="button"
-                onClick={() => setActiveStep(s.step)}
-                className={`text-left rounded-md border p-3 transition-colors cursor-pointer ${
-                  current
-                    ? "border-primary bg-primary/5"
-                    : done
-                      ? "border-emerald-500/30 bg-emerald-500/[0.03]"
-                      : "border-border bg-surface"
-                }`}
-              >
-                <div className="flex items-center justify-between text-[11px] font-mono">
-                  <span className="font-semibold text-primary">STEP {s.step}</span>
-                  {done ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Badge>{s.actor}</Badge>}
-                </div>
-                <div className="mt-1.5 text-xs font-semibold">{s.title}</div>
-                <p className="mt-1 text-[11px] text-muted leading-snug">{s.detail}</p>
-              </button>
-            );
-          })}
-        </CardContent>
-      </Card>
-
-      {/* Packages & Realms */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle className="font-mono text-xs">p/&lt;ns&gt;/meter</CardTitle>
-            <Badge variant="emerald">Reusable Package</Badge>
-          </CardHeader>
-          <CardContent className="text-xs text-muted space-y-2">
-            <p>Core metering ledger: `Account`, `Allowance`, `Deposit`, `Withdraw`, `Charge`, `IsPaid`, and anti-replay `callID` receipts.</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="font-mono text-xs">r/&lt;ns&gt;/tollbooth</CardTitle>
-            <Badge variant="emerald">Application Realm</Badge>
-          </CardHeader>
-          <CardContent className="text-xs text-muted space-y-2">
-            <p>Prepaid escrow vault, agent authorization, provider registration, settlement, `ClaimEarnings()`, and `Render()` SVG dashboard.</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="font-mono text-xs">r/&lt;ns&gt;/premiumprompts</CardTitle>
-            <Badge variant="outline">Composability Demo</Badge>
-          </CardHeader>
-          <CardContent className="text-xs text-muted space-y-2">
-            <p>Example consumer realm importing `p/&lt;ns&gt;/meter` to sell prompt unlocks with its own independent ledger instance.</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Code Snippets */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="overflow-hidden">
-          <div className="border-b border-border bg-surface-subtle px-4 py-2.5 text-xs font-medium">
-            Paywall SDK (Provider Side — 5 Lines)
-          </div>
-          <pre className="overflow-x-auto p-4 text-xs font-mono leading-relaxed">
-{`import { Chain, paywall } from "./bridge/src/index";
+const PAYWALL_SNIPPET = `import { Chain } from "./bridge/src/chain.ts";
+import { paywall } from "./bridge/src/paywall.ts";
 
 const guard = paywall({
   chain: new Chain(),
   provider: "market",
-  pricePerUnit: 10_000n, // 0.01 GNOT
+  pricePerUnit: 10_000n, // ugnot, 0.01 GNOT
   service: "market-summary",
 });
 
-// Returns 402 until Tollbooth.IsPaid() is true on Gno.land
-const res = await guard(req, () => Response.json(payload));`}
-          </pre>
-        </Card>
+// Answers 402 until IsPaid() confirms the callID on Gno.land
+const res = await guard(req, () => Response.json(payload));`;
 
-        <Card className="overflow-hidden">
-          <div className="border-b border-border bg-surface-subtle px-4 py-2.5 text-xs font-medium">
-            MCP Bridge Configuration (`claude_desktop_config.json`)
-          </div>
-          <pre className="overflow-x-auto p-4 text-xs font-mono leading-relaxed">
-{`{
+const MCP_SNIPPET = `{
   "mcpServers": {
     "tollbooth": {
       "command": "npx",
@@ -146,10 +62,135 @@ const res = await guard(req, () => Response.json(payload));`}
       }
     }
   }
-}`}
-          </pre>
+}`;
+
+function CodeCard({ title, file, code }: { title: string; file: string; code: string }) {
+  const { notify } = useApp();
+  const [copied, setCopied] = useState(false);
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader>
+        <div className="min-w-0">
+          <CardTitle>{title}</CardTitle>
+          <p className="truncate font-mono text-xs text-muted">{file}</p>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(code);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            } catch {
+              notify("Couldn't copy", "Your browser blocked clipboard access. Select the code and copy it by hand.", "error");
+            }
+          }}
+        >
+          {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+          {copied ? "Copied" : "Copy"}
+        </Button>
+      </CardHeader>
+      <pre className="overflow-x-auto bg-code p-4 font-mono text-[13px] leading-relaxed">{code}</pre>
+    </Card>
+  );
+}
+
+export default function DeveloperPage() {
+  const [active, setActive] = useState(0);
+  const step = STEPS[active];
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title="Developer docs"
+        description="How one paid call moves from agent to provider, and the code to plug into each side."
+      />
+
+      <section aria-labelledby="flow-title">
+        <div className="mb-3 flex items-end justify-between gap-3">
+          <h2 id="flow-title" className="text-base font-semibold">
+            One paid call, step by step
+          </h2>
+          <Button variant="secondary" size="sm" onClick={() => setActive((s) => (s + 1) % STEPS.length)}>
+            {active === STEPS.length - 1 ? "Start over" : "Next step"}
+          </Button>
+        </div>
+        <Card className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <ol className="divide-y divide-border border-b border-border md:border-b-0 md:border-r">
+            {STEPS.map((s, i) => (
+              <li key={s.title}>
+                <button
+                  type="button"
+                  onClick={() => setActive(i)}
+                  aria-current={i === active ? "step" : undefined}
+                  className={cn(
+                    "flex w-full items-center gap-3 px-4 py-2.5 text-left text-[13px] transition-colors",
+                    i === active ? "bg-hover font-medium" : "text-muted hover:bg-hover hover:text-foreground",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "w-5 shrink-0 font-mono text-xs tabular-nums",
+                      i < active ? "text-paid" : i === active ? "text-foreground" : "text-muted",
+                    )}
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="flex-1">{s.title}</span>
+                  <span className="hidden text-xs text-muted sm:inline">{s.actor}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-col justify-between gap-6 p-5" aria-live="polite">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs text-muted">
+                  Step {active + 1} of {STEPS.length}
+                </span>
+                <Badge>{step.actor}</Badge>
+              </div>
+              <h3 className="mt-3 text-lg font-semibold tracking-tight">{step.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{step.detail}</p>
+            </div>
+            <div className="flex gap-1" aria-hidden="true">
+              {STEPS.map((s, i) => (
+                <span key={s.title} className={cn("h-1 flex-1 rounded-full", i <= active ? "bg-foreground" : "bg-border")} />
+              ))}
+            </div>
+          </div>
         </Card>
-      </div>
+      </section>
+
+      <section aria-labelledby="pkg-title">
+        <h2 id="pkg-title" className="mb-3 text-base font-semibold">
+          What is on-chain
+        </h2>
+        <Card>
+          <ul className="divide-y divide-border">
+            {PACKAGES.map((p) => (
+              <li key={p.path} className="grid gap-1 px-4 py-4 sm:grid-cols-[220px_1fr] sm:gap-6">
+                <div>
+                  <p className="font-mono text-[13px] font-medium">{p.path}</p>
+                  <p className="text-xs text-muted">{p.kind}</p>
+                </div>
+                <p className="text-[13px] leading-relaxed text-muted">{p.body}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </section>
+
+      <section aria-labelledby="code-title" className="space-y-3">
+        <h2 id="code-title" className="text-base font-semibold">
+          Plug it in
+        </h2>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <CodeCard title="Charge for an endpoint" file="provider.ts" code={PAYWALL_SNIPPET} />
+          <CodeCard title="Let an agent pay through MCP" file="claude_desktop_config.json" code={MCP_SNIPPET} />
+        </div>
+      </section>
     </div>
   );
 }
