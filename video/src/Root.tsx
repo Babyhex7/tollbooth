@@ -1,4 +1,5 @@
 import { Composition } from "remotion";
+import { TIMELINE } from "./components/theme";
 import { TollboothDemo } from "./TollboothDemo";
 
 export const RemotionRoot = () => {
@@ -6,8 +7,8 @@ export const RemotionRoot = () => {
     <Composition
       id="TollboothDemo"
       component={TollboothDemo}
-      durationInFrames={1950}
-      fps={30}
+      durationInFrames={TIMELINE.totalFrames}
+      fps={TIMELINE.fps}
       width={1920}
       height={1080}
     />

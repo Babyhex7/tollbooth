@@ -4,13 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "capture": "tsx scripts/capture.ts",
+    "audio": "tsx scripts/make-audio.ts",
     "studio": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts TollboothDemo out/tollbooth-demo.mp4"
+    "render": "remotion render src/index.ts TollboothDemo out/tollbooth-demo.mp4 --codec=h264 --pixel-format=yuv420p"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2",
+    "tsx": "^4.23.15"
   }
 }
